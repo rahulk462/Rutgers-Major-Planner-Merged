@@ -1,0 +1,24 @@
+# Render Blueprint for the hosted copy of the site (https://rutgers-major-planner-merged.onrender.com).
+# On Render, RENDER=true switches the app to hosted mode (RMP_HOSTED=1 does the same elsewhere):
+#   * any host name is accepted;
+#   * the What-if and planner pages run their Python in each visitor's browser (Pyodide) and keep
+#     that visitor's classes in their own browser storage; the server keeps no one's record;
+#   * the Degree Navigator login, scraping and browser windows are off on the server.
+#     (Visitors can still pick "My computer" to use `python run.py --pages` on their own machine.)
+services:
+  - type: web
+    name: rutgers-major-planner-merged
+    runtime: python
+    plan: free
+    # Pyodide is downloaded once at build time and served by the app; if that download fails the
+    # app falls back to the same release on cdn.jsdelivr.net.
+    buildCommand: >-
+      pip install -e ".[hosted]" &&
+      (python -m rutgers_planner.pages.fetch_pyodide .cache/pyodide || echo "Pyodide download failed; the site will load it from the CDN")
+    startCommand: gunicorn "rutgers_planner:create_app()" --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: RMP_HOSTED
+        value: "1"

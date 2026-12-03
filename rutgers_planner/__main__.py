@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", help="plan config the planner selects first (default: config/my-record.yaml)")
     ap.add_argument("--time-limit", type=float, default=30.0, help="CP-SAT seconds per plan")
     ap.add_argument("--pages", action="store_true",
-                    help="let the GitHub Pages copy of the site use this server (What-If login, scraping, your record)")
+                    help="let the public copies of the site (GitHub Pages, Render) use this server (What-If login, scraping, your record)")
     ap.add_argument("--allow-origin", action="append", default=[], metavar="URL",
                     help="another website allowed to use this server, e.g. https://you.github.io (repeatable)")
     ap.add_argument("--debug", action="store_true")
@@ -21,12 +21,12 @@ def main(argv: list[str] | None = None) -> None:
 
     from rutgers_whatif import config
 
-    from . import PAGES_ORIGIN, create_app
+    from . import PAGES_ORIGINS, create_app
 
-    origins = list(a.allow_origin) + ([PAGES_ORIGIN] if a.pages else [])
+    origins = list(a.allow_origin) + (list(PAGES_ORIGINS) if a.pages else [])
     config.ensure_dirs()
     try:
-        app = create_app(a.config, a.time_limit, allow_origins=origins)
+        app = create_app(a.config, a.time_limit, allow_origins=origins, hosted=False)
     except ValueError as e:
         ap.error(str(e))
     url = f"http://127.0.0.1:{a.port}/"

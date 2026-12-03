@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
-{% if static_site %}
+{% if browser_backend %}
 <link rel="stylesheet" href="{{ url_for('static', filename='backend.css') }}">
-<script src="{{ url_for('static', filename='backend.js') }}"></script>
+<script src="{{ url_for('static', filename='backend.js', v=asset_v) }}"></script>
 {% endif %}
 {% endblock %}
 {% block content %}
@@ -14,7 +14,7 @@
 </section>
 
 <section class="panel record" id="record" data-api="{{ url_for('whatif.page').rstrip('/') }}"
-         data-static="{{ 'true' if static_site else 'false' }}" aria-labelledby="record-title">
+         data-static="{{ 'true' if browser_backend else 'false' }}" aria-labelledby="record-title">
   <div class="record-head">
     <h2 id="record-title">Your classes</h2>
     <p class="record-summary" id="rec-summary" aria-live="polite">
@@ -135,7 +135,7 @@
   <article class="step-card">
     <h2><span class="step-n">3</span>Graduation plan</h2>
     <p>A term-by-term plan to graduation that respects prerequisites, when courses actually run and your credit limits, with the critical path and what-if scenarios.</p>
-    <div class="status">Uses the classes above (config <code>my-record</code>). {{ 'Optimizer: OR-Tools CP-SAT.' if cpsat else 'OR-Tools not installed: greedy planner.' }}</div>
+    <div class="status">Uses the classes above (config <code>my-record</code>). {{ 'Runs in your browser: greedy planner.' if browser_backend else ('Optimizer: OR-Tools CP-SAT.' if cpsat else 'OR-Tools not installed: greedy planner.') }}</div>
     <a class="button" href="{{ url_for('planner.page') }}">Build a plan</a>
   </article>
 </section>

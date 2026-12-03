@@ -20,17 +20,17 @@ planner_bp = Blueprint("planner", __name__, url_prefix="/plan")
 
 def tool_page(page: Path, api_prefix: str, active: str, title: str) -> str:
     """The tool's own HTML with the site bar, shared data and API prefix spliced in."""
-    from . import site_data
+    from . import asset_version, site_data
 
     html = page.read_text()
     nav = render_template("_nav.html", active=active)
     data = json.dumps(site_data()).replace("</", "<\\/")
     head = (f'<link rel="stylesheet" href="{url_for("static", filename="nav.css")}">\n'
             f'<script>window.RMP = {data};</script>\n')
-    if current_app.config.get("STATIC_SITE"):
-        # GitHub Pages copy: the API calls run in the browser (Pyodide) or go to your own computer.
+    if current_app.config.get("STATIC_SITE") or current_app.config.get("HOSTED"):
+        # Pages copy / hosted server: the API calls run in the browser (Pyodide) or go to your own computer.
         head += (f'<link rel="stylesheet" href="{url_for("static", filename="backend.css")}">\n'
-                 f'<script src="{url_for("static", filename="backend.js")}"></script>\n')
+                 f'<script src="{url_for("static", filename="backend.js", v=asset_version())}"></script>\n')
     html = html.replace('<html lang="en">', f'<html lang="en" data-api="{api_prefix}">', 1)
     html = html.replace("</title>", " · Rutgers Major Planner</title>", 1)
     html = html.replace("</head>", head + "</head>", 1)

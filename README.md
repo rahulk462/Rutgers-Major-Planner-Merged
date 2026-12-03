@@ -92,6 +92,28 @@ Everything happens in **Your classes** on the home page, and What-if and the pla
 
 See [the What-If notes](#what-if-tool-details) for the ground rules.
 
+## Host it on Render
+
+`render.yaml` describes the service. On Render (which sets `RENDER=true`), or anywhere with
+`RMP_HOSTED=1`, the app runs in **hosted mode**:
+
+* it answers any host name (the local server only answers `127.0.0.1` / `localhost`);
+* the What-if and planner pages run their Python in each visitor's browser (Pyodide, as on GitHub
+  Pages), and each visitor's classes stay in their own browser storage. The server keeps no record;
+* Degree Navigator login, scraping and browser windows are off on the server. Manual class entry,
+  CSV import, the planner and the outcomes pages all work. Visitors who want the login can pick
+  "My computer" and run `python run.py --pages` locally.
+
+Settings, if you create the service by hand instead of from the Blueprint:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `pip install -e ".[hosted]" && (python -m rutgers_planner.pages.fetch_pyodide .cache/pyodide \|\| true)` |
+| Start command | `gunicorn "rutgers_planner:create_app()" --bind 0.0.0.0:$PORT --workers 2 --timeout 120` |
+| Environment | `PYTHON_VERSION=3.12.7`, `RMP_HOSTED=1` |
+
+If the Pyodide download fails at build time, the pages load the same Pyodide release from cdn.jsdelivr.net.
+
 ## Command line
 
 Each tool's command line still works from the repo root:
