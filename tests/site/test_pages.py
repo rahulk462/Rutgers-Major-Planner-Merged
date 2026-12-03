@@ -52,7 +52,7 @@ def test_build_writes_every_page_under_the_base(site):
     for p in ["index.html", "404.html", ".nojekyll", "outcomes/index.html", "outcomes/compare/index.html",
               "outcomes/sources/index.html", "outcomes/major/11.01/index.html", "whatif/index.html",
               "plan/index.html", "static/site.css", "static/backend.js", "static/pyworker.js",
-              "static/outcomes/11.01.json", "static/py-app.zip"]:
+              "static/outcomes/11.01.json", "static/py-app.zip", "static/rmp-extension.zip"]:
         assert (site / p).exists(), p
     home = (site / "index.html").read_text()
     assert 'href="/Repo-Name/outcomes/"' in home and 'href="/Repo-Name/outcomes/major/11.01/"' in home
@@ -105,6 +105,8 @@ out = {
   "add": call("POST", "whatif", "/api/courses/add", "", json.dumps({"code": "01:198:205", "term": "Fall 2025", "grade": "B+", "transfer": False})),
   "after": call("GET", "whatif", "/api/status", "", None),
   "whatif": call("GET", "whatif", "/api/whatif", "programs=cs-bs", None),
+  "dn": call("POST", "whatif", "/api/dn-import", "", json.dumps({"pages": [{"url": "https://dn.rutgers.edu/audit", "title": "Audit", "html": open(sys.argv[3]).read()}]})),
+  "after_dn": call("GET", "whatif", "/api/status", "", None),
   "setup": call("GET", "plan", "/api/setup", "", None),
   "plan": call("POST", "plan", "/api/plan", "", json.dumps({"programs": ["cs-bs"], "plan": {"solver": "greedy"}})),
 }
@@ -115,7 +117,8 @@ print(json.dumps({k: {"status": v["status"], "keys": sorted(v["body"])[:40] if i
                   for k, v in out.items()}))
 """
     env = {**os.environ, "RWI_HOME": str(tmp_path / "personal"), "RWI_AUTH_FILE": str(tmp_path / "auth.json")}
-    r = subprocess.run([sys.executable, "-c", script, str(app), str(REPO / "examples/sample_courses.csv")],
+    r = subprocess.run([sys.executable, "-c", script, str(app), str(REPO / "examples/sample_courses.csv"),
+                        str(REPO / "tests/whatif/fixtures/dn_audit_synthetic.html")],
                        cwd=tmp_path, env=env, capture_output=True, text=True, check=True)
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["status"]["status"] == 200 and out["status"]["audit"] is None
@@ -124,5 +127,7 @@ print(json.dumps({k: {"status": v["status"], "keys": sorted(v["body"])[:40] if i
     assert out["login"]["status"] == 409 and "python run.py --pages" in out["login"]["error"]
     assert out["add"]["status"] == 200, out["add"]
     assert out["whatif"]["status"] == 200
+    assert out["dn"]["status"] == 200, out["dn"]
+    assert out["after_dn"]["audit"]["source"] == "degree_navigator" and out["after_dn"]["audit"]["courses"] == 3
     assert out["setup"]["status"] == 200, out["setup"]
     assert out["plan"]["status"] == 200, out["plan"]

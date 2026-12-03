@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send to Rutgers Major Planner</title>
+<style>
+  :root { color-scheme: light dark; --accent: #cc0033; }
+  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 14px; width: 300px; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  p { margin: 0 0 10px; }
+  button { font: inherit; font-weight: 600; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; margin: 0 0 10px; }
+  .muted { color: GrayText; font-size: 12px; }
+  .bad { color: #b42318; }
+  .good { color: #1f7a3a; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+  <h1>Send to Rutgers Major Planner</h1>
+  <p id="where" class="muted">Checking this tab…</p>
+  <label><input type="checkbox" id="fresh"> Start fresh (forget Degree Navigator pages I sent before)</label>
+  <button type="button" id="send" disabled>Send this page</button>
+  <p id="status" role="status" style="margin-top:10px"></p>
+  <p class="muted">Send your degree audit, then your course history if it's a separate page. Each page you
+    send is added to the same record. Nothing is sent until you click, and your password never leaves Rutgers.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

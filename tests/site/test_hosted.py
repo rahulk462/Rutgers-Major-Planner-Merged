@@ -77,3 +77,27 @@ def test_pyodide_falls_back_to_cdn(client, monkeypatch, tmp_path):
     (tmp_path / "pyodide.js").write_text("// local")
     assert get(client, "/pyodide/pyodide.js").data == b"// local"
     assert get(client, "/pyodide/../pyproject.toml").status_code in (302, 404)
+
+
+def test_home_offers_degree_navigator_import(client):
+    html = get(client, "/").data.decode()
+    assert 'id="dn-import"' in html and "https://dn.rutgers.edu/" in html
+    assert "/static/rmp-extension.zip" in html and 'id="bookmarklet"' in html and 'id="dn-file"' in html
+
+
+def test_extension_download():
+    import io
+    import json
+    import zipfile
+
+    c = create_app(hosted=True).test_client()
+    r = get(c, "/static/rmp-extension.zip")
+    assert r.status_code == 200 and r.mimetype == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(r.data))
+    names = {n.split("/", 1)[1] for n in z.namelist()}
+    assert {"manifest.json", "popup.html", "popup.js", "planner.js", "icon128.png"} <= names
+    manifest = json.loads(z.read("rutgers-major-planner-extension/manifest.json"))
+    assert manifest["manifest_version"] == 3
+    assert set(manifest["permissions"]) == {"activeTab", "scripting", "storage"}
+    assert "host_permissions" not in manifest
+    assert any(HOST in m for m in manifest["content_scripts"][0]["matches"])

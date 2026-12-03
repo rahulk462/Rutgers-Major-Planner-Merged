@@ -203,6 +203,9 @@ def handle_get(path: str, query: str = "") -> tuple[int, object]:
     try:
         if path == "/api/status":
             return 200, status()
+        if path == "/api/dn-import":
+            from . import page_import
+            return 200, page_import.status()
         if path == "/api/ap-exams":
             from . import storage
             return 200, storage.ap_table()
@@ -296,6 +299,17 @@ def handle_post(path: str, body: dict) -> tuple[int, object]:
                                                           None if term in (None, "") else str(term))}
         except ValueError as e:
             return 400, {"error": str(e)}
+    if path == "/api/dn-import":
+        # Pages the student captured in their own logged-in browser (extension, bookmarklet or a saved file).
+        from . import page_import
+        try:
+            return 200, page_import.import_pages(body.get("pages"), replace=bool(body.get("replace")),
+                                                 dry_run=bool(body.get("dry_run")))
+        except ValueError as e:
+            return 400, {"error": str(e)}
+    if path == "/api/dn-import/clear":
+        from . import page_import
+        return 200, {"cleared": page_import.clear(record=True)}
     if path == "/api/done":
         return 200, {"released": JOBS.release()}
     if path.startswith("/api/run/"):

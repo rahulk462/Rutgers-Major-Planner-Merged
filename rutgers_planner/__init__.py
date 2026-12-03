@@ -226,6 +226,14 @@ def create_app(plan_config: str | None = None, plan_time_limit: float = 30.0,
             # Not downloaded at build time: use the same Pyodide release from its official CDN.
             return redirect(f"https://cdn.jsdelivr.net/pyodide/v{VERSION}/full/{name}", 302)
 
+    @app.route("/static/rmp-extension.zip")
+    def extension_download():
+        from .pages.__main__ import extension_zip
+        resp = app.response_class(extension_zip(), mimetype="application/zip")
+        resp.headers["Content-Disposition"] = 'attachment; filename="rutgers-major-planner-extension.zip"'
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
     @app.route("/")
     def home():
         from gradplan.selection import HAVE_ORTOOLS

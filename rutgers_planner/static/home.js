@@ -143,7 +143,7 @@
     const body = $('mine-body');
     if (!r.courses.length) {
       $('mine-sum').textContent = 'Your classes (none yet)';
-      body.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'muted', text: 'Nothing here yet. Sign in (A) or add classes (B).' })));
+      body.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'muted', text: 'Nothing here yet. Import from Degree Navigator (A) or add classes (B).' })));
       return;
     }
     const mine = r.courses.filter((c) => c.source === 'manual').length;
@@ -185,14 +185,12 @@
   };
   let status = null, lastJob = null, watching = false, chainScrape = false, pollTimer = null;
 
-  // GitHub Pages copy in "This browser" mode: a web page can't open the login window, so say how to get it.
+  // Hosted site / GitHub Pages in "This browser" mode: a web page can't open a login window, so the
+  // "let the planner log in for you" part is hidden. Importing from Degree Navigator (above it) works.
   function lockLogin() {
     if (!inBrowser()) return false;
-    $('login-unavailable').hidden = false;
-    $('login-unavailable').textContent = 'Signing in with Rutgers needs this site running on your computer, because the login window opens there. '
-      + 'Start it with “python run.py --pages”, then choose “My computer” at the top of this page. Until then, add your classes in B; they are saved in this browser.';
+    $('local-login').hidden = true;
     for (const id of ['btn-login', 'btn-check', 'btn-pull', 'btn-rediscover']) $(id).disabled = true;
-    setStatus('st-login', ''); $('pull-step').hidden = true;
     return true;
   }
 
@@ -205,7 +203,7 @@
     if (manual.courses) bits.push(`${manual.courses} added by you`);
     $('rec-summary').textContent = total
       ? `${total} classes on record: ${bits.join(', ')}. What-if and the planner use them.`
-      : 'No classes yet. Sign in with Rutgers or type them in below. You can use every page without signing in.';
+      : 'No classes yet. Import them from Degree Navigator or type them in below. You can use every page without them.';
 
     if (lockLogin()) return;
     setStatus('st-login', s.session_saved ? 'Session saved on this computer. Rutgers expires it after a while; log in again if loading fails.' : 'Not signed in.', s.session_saved ? 'good' : '');
@@ -279,7 +277,174 @@
   $('btn-rediscover').addEventListener('click', () => { chainScrape = true; run('discover'); });
   $('btn-done').addEventListener('click', async () => { try { await api('/api/done', {}); } catch { /* job may have ended */ } refreshStatus(); });
 
+  // ---- Import from Degree Navigator (extension, bookmarklet, saved page) -------------------------
+  // The student logs in to Degree Navigator in their own browser. The extension or bookmarklet copies
+  // the page they are looking at and posts it to this tab; /api/dn-import parses it with the
+  // scraper's parser (in this browser on the hosted site) and saves it as their record.
+  const dnBox = $('dn-import');
+  const HOME_URL = new URL(dnBox.dataset.home || '/', location.href).href;
+  const seen = new Set();
+  let dnBusy = Promise.resolve();
+
+  function drawPages(pages) {
+    $('dn-pages').hidden = !pages.length;
+    const names = pages.map((p) => p.title || (p.url ? new URL(p.url, location.href).pathname : 'saved page'));
+    $('dn-pages-text').textContent = pages.length
+      ? `Degree Navigator pages in your record (${pages.length}): ${names.join(' · ')}.` : '';
+  }
+  async function loadPages() {
+    try { drawPages((await api('/api/dn-import')).pages); } catch { /* older server */ }
+  }
+
+  function importPages(pages, replace, via) {
+    dnBusy = dnBusy.then(async () => {
+      setStatus('st-dn', `Reading ${pages.length === 1 ? 'the page' : pages.length + ' pages'} from Degree Navigator…`);
+      if (location.hash !== '#record') location.hash = 'record';
+      try {
+        const r = await api('/api/dn-import', { pages, replace: !!replace });
+        const got = r.pages.filter((p) => p.courses || p.requirements);
+        const n = r.courses.length;
+        setStatus('st-dn', `Imported from ${got.map((p) => `“${p.title || p.program}”`).join(', ') || 'Degree Navigator'}: `
+          + `you now have ${n} class${n === 1 ? '' : 'es'} and ${r.requirements} requirement rows from Degree Navigator. `
+          + 'What-if and the planner use them.', 'good');
+        refreshAll();
+        loadPages();
+      } catch (e) {
+        setStatus('st-dn', e.message + (via === 'file' ? '' : ' Nothing was changed.'), 'bad');
+      }
+    });
+    return dnBusy;
+  }
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d || typeof d !== 'object') return;
+    const fromExtension = ev.source === window && ev.origin === location.origin;
+    const fromRutgers = /^https:\/\/([a-z0-9-]+\.)*rutgers\.edu$/i.test(ev.origin);
+    if (d.type === 'rmp-extension' && fromExtension) {
+      setStatus('ext-state', `The extension is installed (version ${d.version}). Use it on your Degree Navigator audit.`, 'good');
+      $('how-ext').open = false;
+      return;
+    }
+    if (d.type !== 'rmp-dn-import' || !(fromExtension || fromRutgers)) return;
+    if (!Array.isArray(d.pages) || !d.pages.length || seen.has(d.id)) return;
+    seen.add(d.id);
+    // Tell the sender it arrived, so it stops resending (extension) or shows "sent" (bookmarklet).
+    const ack = { type: 'rmp-dn-received', id: d.id };
+    if (fromExtension) window.postMessage(ack, location.origin);
+    else if (ev.source) ev.source.postMessage(ack, ev.origin);
+    const pages = d.pages.filter((p) => p && typeof p.html === 'string')
+      .map((p) => ({ url: String(p.url || ''), title: String(p.title || ''), html: p.html }));
+    importPages(pages, d.replace, fromExtension ? 'extension' : 'bookmarklet');
+  });
+
+  // Saved pages (Ctrl+S in Degree Navigator).
+  $('dn-file').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    const pages = await Promise.all(files.map(async (f) => {
+      const html = await f.text();
+      const m = /<!-- saved from url=\(\d+\)(\S+) -->/.exec(html);    // Chrome notes where a saved page came from
+      return { url: m ? m[1] : '', title: f.name.replace(/\.html?$/i, ''), html };
+    }));
+    await importPages(pages, false, 'file');
+    e.target.value = '';
+  });
+
+  $('btn-dn-clear').addEventListener('click', async () => {
+    try {
+      await api('/api/dn-import/clear', {});
+      setStatus('st-dn', 'Removed the classes and pages from Degree Navigator. Classes you added yourself stay.', 'good');
+      refreshAll(); loadPages();
+    } catch (e) { setStatus('st-dn', e.message, 'bad'); }
+  });
+
+  // The bookmarklet: runs on the Degree Navigator page, opens this site and posts the page to it.
+  // Written in old-style JS so it runs anywhere; SITE is filled in with this site's address.
+  /* eslint-disable no-var */
+  function rmpBookmarklet(SITE) {
+    var origin = new URL(SITE).origin, id = Date.now() + '-' + Math.random().toString(36).slice(2), done = false, w;
+    var old = document.getElementById('rmp-toast');
+    if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'rmp-toast';
+    box.setAttribute('style', 'position:fixed;top:12px;right:12px;z-index:2147483647;max-width:340px;padding:12px 14px;'
+      + 'background:#fff;color:#111;border:2px solid #cc0033;border-radius:10px;font:14px/1.4 sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.25)');
+    document.body.appendChild(box);
+    function say(text, offerFile) {
+      box.textContent = text;
+      if (offerFile) {
+        var b = document.createElement('button');
+        b.textContent = 'Download this page';
+        b.setAttribute('style', 'display:block;margin-top:8px;padding:6px 10px;font:inherit;cursor:pointer');
+        b.onclick = function () {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([pages[0].html], { type: 'text/html' }));
+          a.download = 'degree-navigator.html';
+          document.body.appendChild(a); a.click(); a.remove();
+          say('Saved. On Rutgers Major Planner, open “Upload a saved page” and pick degree-navigator.html.');
+        };
+        box.appendChild(b);
+      }
+      var x = document.createElement('a');
+      x.textContent = ' ×'; x.href = '#';
+      x.setAttribute('style', 'float:right;color:#555;text-decoration:none');
+      x.onclick = function (e) { e.preventDefault(); box.remove(); };
+      box.insertBefore(x, box.firstChild);
+    }
+    if (!/(^|\.)rutgers\.edu$/.test(location.hostname)) {
+      say('Open your Degree Navigator audit first, then click “Send to Major Planner” again.');
+      return;
+    }
+    function grab(d) {
+      var c = d.documentElement.cloneNode(true);
+      c.querySelectorAll('script,style,noscript,link,input[type=hidden]').forEach(function (e) { e.remove(); });
+      return c.outerHTML;
+    }
+    var pages = [{ url: location.href, title: document.title, html: grab(document) }];
+    document.querySelectorAll('iframe,frame').forEach(function (f) {
+      try { var d = f.contentDocument; if (d && d.body) pages.push({ url: d.location.href, title: d.title, html: grab(d) }); } catch (e) { /* other site */ }
+    });
+    window.addEventListener('message', function onMsg(e) {
+      if (e.origin !== origin || !e.data) return;
+      if (e.data.type === 'rmp-dn-ready' && w && !done) {
+        w.postMessage({ type: 'rmp-dn-import', via: 'bookmarklet', id: id, pages: pages }, origin);
+      } else if (e.data.type === 'rmp-dn-received' && e.data.id === id) {
+        done = true;
+        window.removeEventListener('message', onMsg);
+        say('Sent to Rutgers Major Planner. Your classes load in that tab.');
+        setTimeout(function () { box.remove(); }, 6000);
+      }
+    });
+    say('Sending this page to Rutgers Major Planner…');
+    w = window.open(SITE + (SITE.indexOf('?') < 0 ? '?' : '&') + 'dn-import=bookmarklet#record', 'rmp-planner');
+    if (!w) { say('Your browser blocked the new tab. Allow pop-ups for this site and click again, or download the page and upload it.', true); return; }
+    setTimeout(function () {
+      if (!done) say('Couldn\'t reach the Rutgers Major Planner tab (your browser or Degree Navigator blocked it). Download the page and upload it there instead.', true);
+    }, 20000);
+  }
+  /* eslint-enable no-var */
+  $('bookmarklet').href = 'javascript:' + encodeURIComponent('(' + rmpBookmarklet.toString() + ')(' + JSON.stringify(HOME_URL) + ');void 0');
+  $('bookmarklet').addEventListener('click', (e) => {
+    e.preventDefault();
+    setStatus('st-dn', 'Drag that button to your bookmarks bar, then click it while you are on your Degree Navigator audit.', 'warn');
+  });
+
+  // Say hello to the extension (planner.js) and to a Degree Navigator tab that opened this one.
+  window.postMessage({ type: 'rmp-dn-ready', site: HOME_URL }, location.origin);
+  try { if (window.opener) window.opener.postMessage({ type: 'rmp-dn-ready' }, '*'); } catch { /* no opener */ }
+  if (new URLSearchParams(location.search).has('dn-import')) {
+    const u = new URL(location.href);
+    u.searchParams.delete('dn-import');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+    setStatus('st-dn', 'Waiting for the page from Degree Navigator…');
+    setTimeout(() => {
+      if ($('st-dn').textContent.startsWith('Waiting')) setStatus('st-dn', 'Nothing arrived from Degree Navigator. Go back to your audit tab and send it again.', 'warn');
+    }, 15000);
+  }
+
   lockLogin();
+  loadPages();
   drawTerms();
   loadAP();
   refreshAll();

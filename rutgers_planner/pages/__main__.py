@@ -52,6 +52,18 @@ def app_zip() -> bytes:
     return buf.getvalue()
 
 
+def extension_zip() -> bytes:
+    """The "Send to Rutgers Major Planner" browser extension (extension/), zipped for download."""
+    buf = io.BytesIO()
+    src = REPO / "extension"
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(src.iterdir()):
+            if f.is_file() and not f.name.startswith("."):
+                z.writestr(zipfile.ZipInfo(f"rutgers-major-planner-extension/{f.name}", (2020, 1, 1, 0, 0, 0)),
+                           f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+
 def out_path(url: str) -> str:
     """/outcomes/major/11.01 -> outcomes/major/11.01/index.html (GitHub Pages adds the slash)."""
     p = url.strip("/")
@@ -105,6 +117,7 @@ def build(out: Path, base: str, pyodide: Path | None) -> dict:
     for m in majors:
         (out / "static" / "outcomes" / f"{m['cip4']}.json").write_text(json.dumps(m, separators=(",", ":")))
     (out / "static" / "py-app.zip").write_bytes(zip_bytes)
+    (out / "static" / "rmp-extension.zip").write_bytes(extension_zip())
     shutil.copy(out / "index.html", out / "404.html")
     (out / ".nojekyll").write_text("")
 

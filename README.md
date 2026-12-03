@@ -80,11 +80,29 @@ record, so nothing in `personal/` is ever published.
 
 Everything happens in **Your classes** on the home page, and What-if and the planner both read it:
 
-* **A. Sign in with Rutgers** (local server or "My computer" only). *Log in to Rutgers* opens the
-  Rutgers login (NetID + Duo) in a separate browser window; you sign in there yourself (the tool never
-  sees your password) and click *I'm done*. *Load my classes* then pulls your Degree Navigator audit:
-  the first time, click through your audit pages in that window so the tool learns where they are;
-  after that it just re-fetches them, 1–2 s apart.
+* **A. Import from Degree Navigator** (works everywhere, including the hosted site). You log in to
+  Degree Navigator yourself in your normal browser, open your audit, and send that page to the site:
+  * the **browser extension** in [`extension/`](extension/) (Chrome / Edge, Manifest V3). The home page
+    links a zip of it (`/static/rmp-extension.zip`); install with *chrome://extensions → Developer mode →
+    Load unpacked*. Permissions: `activeTab` (it can read a tab only when you click its button),
+    `scripting`, `storage`. Its content script runs only on this site's own addresses, where it hands
+    the captured page to the home page with `window.postMessage`;
+  * a **bookmarklet** (drag it from the home page to the bookmarks bar). It opens the site and posts the
+    page to it. If Degree Navigator's security headers block it, it offers to download the page instead;
+  * **upload a saved page** (Ctrl+S on the audit, then pick the file).
+
+  The site never sees your NetID, password or Duo. The page's HTML goes to `/whatif/api/dn-import`
+  (`rutgers_whatif/page_import.py`), which runs the scraper's parser (`dn_parse.py`). On the hosted site
+  and GitHub Pages that runs in your browser (Pyodide), so the page never reaches a server. Each page is
+  kept under `data/raw/browser/` (one per address; scripts and hidden form fields are dropped), every
+  import re-parses all kept pages, so your audit and course history add up, and *Start over* forgets
+  them. Classes you added by hand are never touched.
+
+  On your own computer (`python run.py`, or "My computer") there is also *Log in to Rutgers*, which opens
+  the Rutgers login (NetID + Duo) in a separate browser window; you sign in there yourself and click
+  *I'm done*. *Load my classes* then pulls your Degree Navigator audit: the first time, click through
+  your audit pages in that window so the tool learns where they are; after that it just re-fetches
+  them, 1–2 s apart.
 * **B. Enter classes yourself**, no login needed: pick a course (code or name), the semester and your
   grade (or "Taking it now"), add AP exams by score, or paste a CSV (`code,title,credits,grade,term`,
   e.g. `examples/sample_courses.csv`). On GitHub Pages in "This browser" mode they are saved in your
@@ -100,8 +118,9 @@ See [the What-If notes](#what-if-tool-details) for the ground rules.
 * it answers any host name (the local server only answers `127.0.0.1` / `localhost`);
 * the What-if and planner pages run their Python in each visitor's browser (Pyodide, as on GitHub
   Pages), and each visitor's classes stay in their own browser storage. The server keeps no record;
-* Degree Navigator login, scraping and browser windows are off on the server. Manual class entry,
-  CSV import, the planner and the outcomes pages all work. Visitors who want the login can pick
+* Degree Navigator login, scraping and browser windows are off on the server. Importing from Degree
+  Navigator with the extension, bookmarklet or a saved page, manual class entry, CSV import, the
+  planner and the outcomes pages all work. Visitors who want the login can pick
   "My computer" and run `python run.py --pages` locally.
 
 Settings, if you create the service by hand instead of from the Blueprint:
@@ -141,6 +160,7 @@ rutgers_planner/   the website: Flask app, shared nav, home page, outcomes pages
   pages/           GitHub Pages build, Pyodide download, and the in-browser API (browser_api.py)
   static/          shared CSS/JS; backend.js + pyworker.js run the tool pages on GitHub Pages
 rutgers_whatif/    Degree Navigator login, scraping, parsing, what-if engine (programs/*.json)
+extension/         "Send to Rutgers Major Planner" browser extension (import a Degree Navigator page you are viewing)
 gradplan/          prerequisites, offering patterns, course selection, CP-SAT / greedy scheduling
 pipeline/          downloads and joins the outcomes sources into data/processed/
 config/            planner configs (my-record.yaml, example.yaml) and course fixes
