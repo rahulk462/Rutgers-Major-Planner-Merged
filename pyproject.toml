@@ -22,6 +22,8 @@ solver = ["ortools>=9.10"]
 # Rebuilding the outcomes data (python -m pipeline.build). The site itself only reads the JSON.
 pipeline = ["pandas>=2.2", "openpyxl>=3.1", "lxml>=5.0", "requests>=2.31"]
 dev = ["pytest>=8"]
+# A public server (Render etc.): gunicorn "rutgers_planner:create_app()". See render.yaml.
+hosted = ["gunicorn>=23"]
 
 [project.scripts]
 rutgers-planner = "rutgers_planner.__main__:main"
