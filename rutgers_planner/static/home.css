@@ -55,3 +55,19 @@
 .code-chip { font: 12.5px/1.6 ui-monospace, Menlo, monospace; background: var(--surface-2); border-radius: 5px; padding: 0 6px; margin-right: 6px; }
 .link-btn { font: inherit; font-size: .85rem; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
 .record-next { margin: 10px 0 0; }
+
+/* Import from Degree Navigator (extension / bookmarklet / saved page) */
+.dn-import { display: flex; flex-direction: column; gap: 8px; }
+.dn-steps { margin: 0; padding-left: 1.3em; font-size: .925rem; color: var(--text-secondary); display: grid; gap: 4px; }
+.dn-how { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--surface); }
+.dn-how summary { cursor: pointer; font-weight: 600; font-size: .925rem; }
+.dn-how summary .muted { font-weight: 400; }
+.dn-how ol { margin: 8px 0 4px; padding-left: 1.3em; font-size: .9rem; display: grid; gap: 4px; }
+.dn-how .hint { margin: 6px 0 4px; }
+.dn-how input[type=file] { margin: 4px 0; max-width: 100%; }
+.dn-how code, .dn-how kbd { font-size: .85em; }
+.bookmarklet { display: inline-block; margin: 2px 4px; padding: 3px 10px; border-radius: 999px; background: var(--accent);
+  color: #fff !important; text-decoration: none; font-weight: 600; cursor: grab; }
+.dn-pages { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.dn-pages .hint { margin: 0; }
+#local-login { margin-top: 4px; }

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Rutgers Major Planner",
+  "version": "1.0.0",
+  "description": "Sends the Degree Navigator page you are looking at to Rutgers Major Planner. Your password never leaves Rutgers.",
+  "action": {
+    "default_title": "Send this Degree Navigator page to Rutgers Major Planner",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
+  },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://rutgers-major-planner-merged.onrender.com/*",
+        "https://rahulk462.github.io/Rutgers-Major-Planner-Merged/*",
+        "http://127.0.0.1/*",
+        "http://localhost/*"
+      ],
+      "js": ["planner.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

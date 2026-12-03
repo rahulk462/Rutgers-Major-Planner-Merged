@@ -19,16 +19,62 @@
     <h2 id="record-title">Your classes</h2>
     <p class="record-summary" id="rec-summary" aria-live="polite">
       {% if record.courses %}{{ record.courses }} courses on record{% if record.manual %} ({{ record.manual }} added by you){% endif %}{% if record.when %}, from {{ record.source }} on {{ record.when }}{% endif %}.
-      {% else %}No classes yet. Sign in with Rutgers or type them in below. You can use every page without signing in.{% endif %}
+      {% else %}No classes yet. Import them from Degree Navigator or type them in below. You can use every page without signing in.{% endif %}
     </p>
   </div>
 
   <div class="record-grid">
     <article class="rec-card" id="login-card">
-      <h3><span class="rec-n">A</span>Sign in with Rutgers</h3>
-      <p class="hint">Opens the Rutgers login (NetID + Duo) in a <strong>separate browser window</strong>. Sign in
-        there, then come back to this tab and click “I'm done”. This site never sees your password; it keeps
-        the session on your computer to read your Degree Navigator audit.</p>
+      <h3><span class="rec-n">A</span>Import from Degree Navigator</h3>
+      <p class="hint">Log in to Degree Navigator yourself, open your audit, and send that page here with one click.
+        Your NetID, password and Duo stay with Rutgers: this site never sees them, and the page is read
+        {{ 'in your browser' if browser_backend else 'on your computer' }}.</p>
+
+      <div class="dn-import" id="dn-import" data-home="{{ url_for('home') }}">
+        <ol class="dn-steps">
+          <li>Add the <strong>Send to Major Planner</strong> button to your browser (once, below).</li>
+          <li><a href="https://dn.rutgers.edu/" target="_blank" rel="noopener">Open Degree Navigator</a> and log in as usual.</li>
+          <li>Open your degree audit and click <strong>Send to Major Planner</strong>. If your course history is a
+            separate page, send that too. Each page adds to your record.</li>
+        </ol>
+        <p class="rec-status" id="ext-state" aria-live="polite"></p>
+
+        <details class="dn-how" id="how-ext">
+          <summary>Chrome or Edge extension <span class="muted">(recommended)</span></summary>
+          <ol>
+            <li><a href="{{ url_for('static', filename='rmp-extension.zip') }}" download>Download the extension</a> and unzip it.</li>
+            <li>Go to <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>), turn on
+              <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and pick the unzipped folder.</li>
+            <li>Pin it: puzzle-piece icon → pin “Send to Rutgers Major Planner”.</li>
+          </ol>
+          <p class="hint">It only reads a page when you click it, and only hands the page to this site.</p>
+        </details>
+        <details class="dn-how" id="how-bm">
+          <summary>Bookmarklet <span class="muted">(no install)</span></summary>
+          <p class="hint">Drag this button to your bookmarks bar:
+            <a class="bookmarklet" id="bookmarklet" href="#" title="Drag me to your bookmarks bar">Send to Major Planner</a>
+            Then click it on your audit page. If nothing happens, Degree Navigator blocked it; use the extension
+            or upload a saved page instead.</p>
+        </details>
+        <details class="dn-how" id="how-file">
+          <summary>Upload a saved page <span class="muted">(works everywhere)</span></summary>
+          <p class="hint">On your audit page press <kbd>Ctrl</kbd>+<kbd>S</kbd> (Mac: <kbd>⌘</kbd>+<kbd>S</kbd>), save it,
+            and pick the file here. You can pick several.</p>
+          <input type="file" id="dn-file" accept=".html,.htm,text/html" multiple>
+        </details>
+
+        <p class="rec-status" id="st-dn" aria-live="polite"></p>
+        <div class="dn-pages" id="dn-pages" hidden>
+          <p class="hint" id="dn-pages-text"></p>
+          <button class="link-btn" type="button" id="btn-dn-clear">Start over</button>
+        </div>
+      </div>
+
+      <div class="rec-step" id="local-login">
+      <p class="hint"><strong>Or let the planner log in for you.</strong> On your own computer
+        (<code>python run.py</code>), it can open the Rutgers login (NetID + Duo) in a <strong>separate browser window</strong>.
+        Sign in there, then come back to this tab and click “I'm done”. It keeps the session on your computer to
+        read your audit.</p>
       <p class="rec-note bad" id="login-unavailable" hidden></p>
       <div class="rec-row">
         <button class="button" type="button" id="btn-login">Log in to Rutgers</button>
@@ -43,6 +89,7 @@
           <button class="button secondary" type="button" id="btn-rediscover" hidden>Find my audit pages again</button>
         </div>
         <p class="rec-status" id="st-pull"></p>
+      </div>
       </div>
 
       <div class="job" id="job" hidden>
